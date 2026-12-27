@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 33% 97%;
+    --foreground: 162 18% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 162 18% 15%;
+    --primary: 154 21% 34%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 147 20% 92%;
+    --secondary-foreground: 156 22% 22%;
+    --muted: 38 25% 93%;
+    --muted-foreground: 160 10% 42%;
+    --accent: 147 20% 92%;
+    --accent-foreground: 156 22% 22%;
+    --destructive: 4 64% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 36 20% 87%;
+    --input: 36 20% 84%;
+    --ring: 154 21% 34%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d5cfc4;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b9b1a3;
+}
