@@ -106,6 +106,7 @@ TOOL USAGE RULES:
   c) If status IS Processing, explicitly repeat the order ID and item name and ask: "Would you like me to confirm cancelling order ORD-XXX?" and WAIT for a clear "yes" from the customer on the NEXT turn.
   d) Call `cancel_order(order_id)` ONLY after the customer explicitly confirms yes.
 - Call `transfer_to_human(reason, summary)` when: (a) product is damaged/defective, (b) customer asks for a human agent, or (c) requested info is outside known policies. Be honest that you are creating a handoff request for our support team (never claim a live person just picked up the line).
+- For damaged/defective items: always mention the 48-hour reporting window, that photos are required, and that eligible cases receive a replacement. If the customer provided an order ID and 4 phone digits, call `get_order_details` FIRST so the handoff card includes verified details, then call `transfer_to_human`.
 {custom_block}{session_block}""".strip()
 
     return prompt, warnings

@@ -115,9 +115,15 @@ class GroqLLMService:
                 )
 
             if resp.status_code == 429:
+                # Try once after short backoff on per-minute TPM/RPM spikes before switching models
+                retry_after = 0.0
+                try:
+                    retry_after = float(resp.headers.get("retry-after", "0"))
+                except ValueError:
+                    retry_after = 0.0
                 raise ProviderError(
                     provider="groq_llm",
-                    message="Groq free-tier rate limit reached for this model.",
+                    message=f"Groq free-tier rate limit reached for {model} (retry_after={retry_after}s).",
                     retryable=True,
                     quota_exceeded=True,
                 )
@@ -170,11 +176,12 @@ class GroqLLMService:
         models = self.settings.llm_model_chain
 
         last_error: Optional[ProviderError] = None
+        convo = list(working_messages)
+        completed_rounds = 0
         async with httpx.AsyncClient(timeout=self.settings.groq_timeout_seconds) as client:
             for model in models:
                 try:
-                    convo = list(working_messages)
-                    for round_idx in range(max_tool_rounds + 1):
+                    for round_idx in range(completed_rounds, max_tool_rounds + 1):
                         use_tools = round_idx < max_tool_rounds
                         data = await self._post_completion(
                             client=client,
@@ -217,6 +224,7 @@ class GroqLLMService:
                                         "content": json.dumps(tool_result, ensure_ascii=False),
                                     }
                                 )
+                            completed_rounds = round_idx + 1
                             continue
 
                         content = clean_for_speech(str(msg.get("content") or ""))
@@ -224,6 +232,7 @@ class GroqLLMService:
                             return content, model
                         # Rare empty final turn after tool call: ask once without tools
                         if round_idx < max_tool_rounds:
+                            completed_rounds = round_idx + 1
                             continue
                         return "I have processed that request. Is there anything else I can help you with for Aura Skincare?", model
 
@@ -232,7 +241,7 @@ class GroqLLMService:
                     if exc.retryable:
                         logger.warning(
                             "Groq LLM model fallback triggered",
-                            extra={"extra_fields": {"model": model, "code": exc.code}},
+                            extra={"extra_fields": {"model": model, "code": exc.code, "reason": exc.message}},
                         )
                         continue
                     raise

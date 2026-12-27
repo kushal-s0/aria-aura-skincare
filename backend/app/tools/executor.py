@@ -230,7 +230,8 @@ class ToolExecutor:
             return {"success": False, "cancelled": False, "error_code": "NOT_FOUND", "message": "Order not found."}
 
         if live_order.status == "Cancelled":
-            self.state.cancellation_outcome = "ALREADY_CANCELLED"
+            if self.state.cancellation_outcome != "CANCELLED":
+                self.state.cancellation_outcome = "ALREADY_CANCELLED"
             self.state.verified_orders[order_id]["status"] = "Cancelled"
             return {
                 "success": False,

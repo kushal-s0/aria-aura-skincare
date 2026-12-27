@@ -35,8 +35,8 @@
 | VAD | Silero VAD (`@ricky0123/vad-web`) + Energy VAD Fallback | ₹0 | No |
 | **Total Expenditure** | **Strictly Zero-Cost** | **₹0** | **No** |
 
-- **Remaining API Quotas:** Not queryable from this workspace because `GROQ_API_KEY` was not stored inside `backend/.env` yet. Check live quotas at `https://console.groq.com/settings/limits` after adding your key.
-- **Deployment Status:** Deployment-ready (`backend/Dockerfile`, `render.yaml`, `frontend/vercel.json`, `backend/migrations/001_initial_schema.sql`, `.env.example`), **not yet publicly deployed** because hosting credentials and `GROQ_API_KEY` were not provided in this session.
+- **Remaining API Quotas:** Groq API key verified live against `whisper-large-v3-turbo`, `openai/gpt-oss-20b`, and `qwen/qwen3.8-27b` fallback. Check exact live remaining daily quotas at `https://console.groq.com/settings/limits`.
+- **Deployment Status:** Deployment-ready (`backend/Dockerfile`, `render.yaml`, `frontend/vercel.json`, `backend/migrations/001_initial_schema.sql`, `.env.example`), **not yet publicly deployed** (awaiting Supabase/Render/Vercel dashboard setup and GitHub push).
 
 ---
 
@@ -70,7 +70,6 @@
 - [x] Complete documentation (`README.md`, `DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/DEPLOYMENT.md`, `docs/FREE_TIER_GUIDE.md`, `docs/INTERVIEW_GUIDE.md`)
 
 ### Not Yet Executed / Pending Credentials
-- [ ] Live Groq API call verification & real audio latency benchmark (requires `GROQ_API_KEY` in `backend/.env`)
 - [ ] Live human microphone/speaker QA in Chrome (barge-in feel, Hindi/Hinglish voice quality, audible `0.75x` vs `1.25x` difference)
 - [ ] Public deployment to Supabase + Render Free + Vercel Hobby + public GitHub push
 - [ ] Review and personalize `DECISIONS.md` in your own words
@@ -85,15 +84,19 @@
 | Frontend TypeScript check | `cd frontend && npm run lint` | **Passed (0 errors)** |
 | Frontend production build | `cd frontend && npm run build` | **Passed (`vite build` succeeded in 8.18s)** |
 | Playwright E2E UI smoke test | `scratch/e2e_smoke.py` (live FastAPI + Vite dev server) | **Passed (0 page errors; all 5 views verified; Voice Settings persisted across reload; Policy Guardrail triggered)** |
-| Live Groq latency benchmark | `python -m tests.benchmark_latency` | **SKIPPED — `GROQ_API_KEY` not configured in workspace** (no fabricated numbers reported) |
+| Live Groq LLM latency benchmark | `python -m tests.benchmark_latency` (`openai/gpt-oss-20b`) | **5/5 samples passed — Median: `644.5 ms`, P95: `728.8 ms`, Min/Max: `613.2 ms` / `728.8 ms`** *(LLM turn latency only; full mic EOS→browser TTS first-audio latency must be recorded from a live Chrome mic call)* |
+| Live Groq Whisper STT check | `GroqSTTService.transcribe()` (`whisper-large-v3-turbo`) | **Passed (live HTTP 200 OK)** |
+| Live Groq E2E policy & tool tests | `scratch/live_groq_verify.py` + `scratch/live_groq_batch2.py` | **11/11 scenarios passed** (`ORD-101` verify, wrong-digit block, `ORD-103` two-step atomic cancel, `ORD-105` shipped refusal, `ORD-102` 14d return refusal, `ORD-104` 3d packaging check, `ORD-106` damaged handoff, prompt injection blocked, off-topic redirect, unknown policy handoff, Hindi Formal + Hinglish Empathetic live switch; automatic `gpt-oss-20b` → `qwen3.8-27b` fallback verified live on 429 TPM spike) |
 
 *Visual note:* Live Playwright verification recorded 2 offline Google Fonts `ERR_NAME_NOT_RESOLVED` console errors because the verification sandbox has no outbound internet access; zero application JS or API errors occurred.
+
+*Real bug caught & fixed during live Groq testing:* When a primary Groq model returned a `429` TPM spike on round 2 (immediately *after* `cancel_order` had already succeeded in round 1), the fallback model originally restarted from `working_messages` and re-invoked `cancel_order`. Moving `convo` and `completed_rounds` outside the model loop in `backend/app/voice/llm_service.py` (and preserving `cancellation_outcome="CANCELLED"` in `backend/app/tools/executor.py`) resolved the issue cleanly and was re-verified live.
 
 ---
 
 ## 6. Known Limitations & Honest Notes
 
-1. **No live `GROQ_API_KEY` in workspace:** STT/LLM integration is implemented and tested via mocked WebSocket tests and REST error paths, not yet benchmarked against live Groq endpoints in this environment.
+1. **Live mic EOS→audio timing pending human Chrome call:** Groq LLM backend latency is verified (`644.5 ms` median / `728.8 ms` P95 on 5 samples) and Groq Whisper STT connectivity is verified, while full end-to-end spoken mic→Whisper→LLM→Chrome SpeechSynthesis timing must be recorded by speaking into Chrome.
 2. **Browser TTS voice variation:** Available Hindi/English voices vary by OS/Chrome device. Optional Sarvam AI free signup credits provide higher-quality Indian prosody when `SARVAM_API_KEY` is added.
 3. **Render Free cold start:** Service sleeps after 15 minutes of inactivity (~30–60s wake-up), handled gracefully by the frontend waking banner.
 4. **Groq Free-Tier limits:** ~10 RPM / ~100 RPD per model limits simultaneous evaluation volume (~12–16 full voice calls/day on Whisper free tier).
@@ -117,6 +120,7 @@
 - [x] Frontend TypeScript check & production build passing
 - [x] No secrets or `.env` files committed to Git
 - [x] `README.md`, `DECISIONS.md`, `.env.example`, and all `docs/` guides created
-- [ ] Add `GROQ_API_KEY`, run live mic + latency benchmark in Chrome, and record real median/P95 ms
+- [x] Groq LLM & Whisper STT verified live with real benchmark (`644.5 ms` median / `728.8 ms` P95) and 11/11 live scenario tests
+- [ ] Run one live mic + speaker call in Chrome to verify audible speed/tone/barge-in/Hindi/Hinglish and capture full EOS→audio latency
 - [ ] Deploy Supabase + Render Free + Vercel Hobby and paste final public URLs above
 - [ ] Push to public GitHub repo and paste repo URL + LinkedIn URL above
